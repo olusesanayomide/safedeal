@@ -1,56 +1,129 @@
-# Welcome to your Expo app 👋
+# SafeDeal — Peer-to-Peer (P2P) Escrow App
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+![React Native](https://img.shields.io/badge/React_Native-0.88-61DAFB?style=flat-square&logo=react&logoColor=black)
+![Expo](https://img.shields.io/badge/Expo-~58.1-000020?style=flat-square&logo=expo&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-6.0-3178C6?style=flat-square&logo=typescript&logoColor=white)
+![Supabase](https://img.shields.io/badge/Supabase-PostgreSQL_%2B_RLS-3ECF8E?style=flat-square&logo=supabase&logoColor=white)
+![Paystack](https://img.shields.io/badge/Paystack-Escrow_Checkout-00C3F7?style=flat-square)
+![AppSec](https://img.shields.io/badge/AppSec-JADX_%7C_HMAC--SHA512-DC2626?style=flat-square)
 
-## Get started
+> **Development Status:** Early active development (**Core UI & Validation**).  
+> The Expo Router application shell is initialized; backend, payment, offline-storage, biometric, and security integrations listed below are actively being built and are labeled accordingly.
 
-1. Install dependencies
+---
 
-   ```bash
-   npm install
-   ```
+## 1. Project Overview
 
-2. Start the app
+**SafeDeal** is a peer-to-peer (P2P) digital escrow application built for Nigeria's social commerce and freelance ecosystem.
 
-   ```bash
-   npx expo start
-   ```
+### Problem Statement
+Across Instagram/WhatsApp commerce, gadget sales, independent contracting, and service delivery, buyers face the risk of paying upfront without receiving goods, while sellers risk delivering work or items without getting paid. SafeDeal acts as a neutral digital escrow intermediary that locks buyer funds in Naira (`₦`) and releases payouts—either as a single lump-sum upon delivery or in staged payouts for larger projects—only after verifiable proof of delivery and biometric buyer approval.
 
-In the output, you'll find options to open the app in a
+---
 
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
+## 2. Core User Flow
 
-You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
+1. **Deal Creation** *(In Development — UI & Zod Validation)*  
+   Buyer or seller initiates a deal specifying the total amount in Naira (stored internally in kobo as `BIGINT` to prevent floating-point drift), counterparty contact (Nigerian phone number or email), and payout structure (single-release on delivery or multi-stage deliverables).
+2. **Escrow Funding** *(Planned / In Development)*  
+   Buyer funds the deal via Paystack checkout. Funds remain locked in escrow until delivery conditions are satisfied.
+3. **Proof of Delivery** *(Planned / In Development)*  
+   Seller submits photo evidence (`expo-image-picker`) tagged with drop-off GPS coordinates (`expo-location`).
+4. **Biometric Approval & Release** *(Planned / In Development)*  
+   Buyer reviews the delivery proof, authenticates via FaceID/Fingerprint (`expo-local-authentication`), and authorizes fund release.
 
-## Get a fresh project
+---
 
-When you're ready, run:
+## 3. Tech Stack & Integration Status
 
-```bash
-npm run reset-project
+| Layer | Technology | Status |
+| :--- | :--- | :--- |
+| **Mobile & Routing** | React Native, Expo, TypeScript, Expo Router (`(auth)` and `(app)` route groups) | Core shell initialized; auth/app groups in development |
+| **UI & Performance** | React Native `StyleSheet`, Reanimated, `@gorhom/bottom-sheet`, Shopify `FlashList`, `expo-haptics` | Reanimated installed; BottomSheet, FlashList, Haptics in development |
+| **Forms & Validation** | `react-hook-form` + `zod` (Naira currency & Nigerian phone number validation) | In development |
+| **Data & Offline Resilience** | TanStack Query, `react-native-mmkv`, `@react-native-community/netinfo` | In development |
+| **Backend & Auth** | Supabase (PostgreSQL, Row-Level Security, Edge Functions), `expo-secure-store` | In development |
+| **Payments** | Paystack (Test Mode integration with server-side HMAC-SHA512 webhook verification) | In development |
+| **Security & QA** | Sentry, Maestro E2E tests, EAS Build, JADX APK static analysis | In development |
+
+---
+
+## 4. Security Architecture & Threat Model
+
+### Security Controls
+
+- **Server-Side Payment Verification** *(Target Architecture — In Development)*  
+  Paystack `charge.success` events are validated exclusively inside backend Supabase Edge Functions by verifying the `x-paystack-signature` HMAC-SHA512 header against the webhook payload. Mobile client callbacks are never trusted to mutate escrow state.
+- **Database-Enforced Authorization** *(Target Architecture — In Development)*  
+  Supabase Row-Level Security (RLS) policies enforce strict state-transition boundaries at the database layer: only the designated buyer can authorize fund releases, only the designated seller can upload delivery proof, and deal records are visible exclusively to participating parties.
+- **Hardware-Backed Session & Action Guards** *(Target Architecture — In Development)*  
+  Authentication JWTs are persisted in encrypted hardware-backed storage via `expo-secure-store` (Android Keystore / iOS Keychain) rather than plaintext `AsyncStorage`. Payout release actions are gated behind device biometrics (`expo-local-authentication`).
+- **APK Bundle Auditing** *(Target QA Gate — In Development)*  
+  Compiled release APKs generated via EAS Build are decompiled and audited with **JADX** to verify zero secret keys (`sk_test_...`, Supabase service role keys, or webhook secrets) leak into the client bundle.
+
+### Threat Model
+
+| Threat / Attack Vector | Potential Impact | Control / Mitigation | Status |
+| :--- | :--- | :--- | :--- |
+| **Client-side payment spoofing** | Attacker fakes a Paystack success callback to mark an unpaid deal as funded | State transitions occur solely in Edge Functions after `x-paystack-signature` HMAC-SHA512 verification | In Development |
+| **Unauthorized deal access / IDOR** | Third party reads deal details or triggers payout on another user's transaction | PostgreSQL RLS restricts `SELECT` to deal participants and `UPDATE` by role (`buyer` vs. `seller`) | In Development |
+| **Floating-point currency rounding** | Precision loss or balance discrepancies during Naira/kobo conversions or staged splits | All monetary amounts stored and computed in kobo as `BIGINT` | In Development |
+| **Token theft on compromised device** | Session hijacking via plaintext local storage extraction | JWTs stored exclusively in `expo-secure-store` (Android Keystore / iOS Keychain) | In Development |
+| **Unauthorized payout release** | Someone with unlocked physical access approves an escrow release | Sensitive payout approvals require fresh biometric verification (`expo-local-authentication`) | In Development |
+| **Secret leakage in mobile binary** | Extraction of Paystack secret key or Supabase service role key from APK | Secret keys isolated to Edge Functions; release APKs statically audited with JADX | In Development |
+
+---
+
+## 5. Project Structure
+
+Current repository layout (Expo Router `src/` structure):
+
+```text
+safedeal/
+├── assets/
+│   ├── expo.icon/
+│   └── images/
+├── scripts/
+│   └── reset-project.js
+├── src/
+│   ├── app/                  # Expo Router entry & screens ((auth) & (app) groups in development)
+│   │   ├── _layout.tsx
+│   │   ├── index.tsx
+│   │   └── explore.tsx
+│   ├── components/           # Shared UI primitives and themed components
+│   │   └── ui/
+│   ├── constants/
+│   │   └── theme.ts
+│   ├── hooks/
+│   └── global.css
+├── app.json
+├── package.json
+└── tsconfig.json
 ```
 
-This command will move the starter code to the **example** directory and create a blank **src/app** directory where you can start developing.
+---
 
-### Other setup steps
+## 6. Local Setup
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+### Prerequisites
+- Node.js (LTS) & `npm`
+- Expo CLI / Android Studio Emulator or iOS Simulator (or Expo Go for basic UI preview; native modules such as MMKV and biometrics require an EAS development build)
 
-## Learn more
+### Installation & Run
 
-To learn more about developing your project with Expo, look at the following resources:
+```bash
+# 1. Install dependencies
+npm install
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+# 2. Start the Expo development server
+npx expo start
+```
 
-## Join the community
+Available platform scripts:
 
-Join our community of developers creating universal apps.
-
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+```bash
+npm run android   # Launch on Android emulator/device
+npm run ios       # Launch on iOS simulator
+npm run web       # Launch web target
+npm run lint      # Run Expo ESLint checks
+```
