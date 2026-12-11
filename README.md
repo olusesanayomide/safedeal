@@ -17,6 +17,7 @@
 **SafeDeal** is a peer-to-peer (P2P) digital escrow application built for Nigeria's social commerce and freelance ecosystem.
 
 ### Problem Statement
+
 Across Instagram/WhatsApp commerce, gadget sales, independent contracting, and service delivery, buyers face the risk of paying upfront without receiving goods, while sellers risk delivering work or items without getting paid. SafeDeal acts as a neutral digital escrow intermediary that locks buyer funds in Naira (`₦`) and releases payouts—either as a single lump-sum upon delivery or in staged payouts for larger projects—only after verifiable proof of delivery and biometric buyer approval.
 
 ---
@@ -88,10 +89,8 @@ safedeal/
 ├── src/
 │   ├── app/                  # Expo Router entry & screens ((auth) & (app) groups in development)
 │   │   ├── _layout.tsx
-│   │   ├── index.tsx
-│   │   └── explore.tsx
+│   │   └── index.tsx
 │   ├── components/           # Shared UI primitives and themed components
-│   │   └── ui/
 │   ├── constants/
 │   │   └── theme.ts
 │   ├── hooks/
@@ -106,6 +105,7 @@ safedeal/
 ## 6. Local Setup
 
 ### Prerequisites
+
 - Node.js (LTS) & `npm`
 - Expo CLI / Android Studio Emulator or iOS Simulator (or Expo Go for basic UI preview; native modules such as MMKV and biometrics require an EAS development build)
 
