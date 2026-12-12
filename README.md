@@ -19,6 +19,7 @@
 **SafeDeal** is a mobile-first Peer-to-Peer (P2P) escrow-style transaction application built for Nigeria's social commerce and freelance market (`NGN` / `₦`).
 
 ### Problem Statement
+
 Across Instagram/WhatsApp commerce, gadget sales, and independent contracting, buyers risk paying upfront without receiving goods, while sellers risk delivering work without getting paid. SafeDeal introduces a controlled payment, delivery-proof, confirmation, and dispute-resolution workflow across three actors:
 
 - **Buyer:** Creates a deal, funds it via Paystack Test Mode, confirms delivery, or raises a dispute.
@@ -63,6 +64,7 @@ Alternative paths: `CANCELLED` (from `DRAFT`/`PENDING_SELLER_ACCEPTANCE`), `EXPI
 | **Testing & Builds** | SQL/RPC concurrency & IDOR tests, Maestro E2E, EAS Build | In development |
 
 ### Post-MVP Hardening (Planned)
+
 - **Device & Offline:** `expo-local-authentication` (biometric local presence guard), `expo-location` (delivery GPS metadata), `react-native-mmkv` + `@react-native-community/netinfo` (offline query cache), `expo-notifications` (deep-linked alerts).
 - **Observability & Binary Audit:** Sentry (with PII scrubbing) and **JADX** APK static analysis.
 - **v2 Features:** Multi-stage milestone payouts.
@@ -129,6 +131,7 @@ safedeal/
 ## 6. Local Setup
 
 ### Prerequisites
+
 - Node.js (LTS) & `npm`
 - Expo CLI / Android Studio Emulator or iOS Simulator (or Expo Go for UI preview; native modules in later phases require an EAS development build)
 

@@ -12,6 +12,7 @@
 > **Simulation Disclaimer:** The MVP uses **Paystack Test Mode** to simulate Naira checkout and webhook settlement. It demonstrates an escrow-style transaction workflow and ledger architecture, not a legally licensed escrow custody or disbursement arrangement.
 
 ### Primary Actors
+
 * **Buyer:** Creates a deal, funds it via Paystack Test Mode, confirms delivery, or raises a dispute.
 * **Seller:** Reviews and accepts deal terms, uploads delivery proof (photo + tracking details).
 * **Mediator:** Reviews disputed deals and issues an auditable resolution (`RELEASED` or `REFUND_PENDING` → `REFUNDED`). *(MVP uses a lightweight web/admin view rather than a dedicated mobile role.)*
@@ -21,6 +22,7 @@
 ## 2. Core Stack
 
 ### MVP Stack
+
 * **Mobile Framework:** React Native + Expo SDK (TypeScript, strict mode)
 * **Navigation:** Expo Router (`src/app/(auth)` and `src/app/(app)` route groups)
 * **Styling & UI:** React Native `StyleSheet` (clean theme tokens)
@@ -33,6 +35,7 @@
 * **Testing & Observability:** Automated SQL/RPC tests, Maestro E2E tests, EAS Build
 
 ### Post-MVP Hardening (Phase 2 — Weeks 9–12)
+
 * Biometric confirmation (`expo-local-authentication`) — *local device presence only; never replaces backend authorization*
 * Geolocation metadata (`expo-location`) on delivery proofs
 * Offline query persistence (`react-native-mmkv` + `@react-native-community/netinfo`)
@@ -97,6 +100,7 @@ RELEASED
 ```
 
 **Alternative & Dispute Transitions:**
+
 * `DRAFT` → `CANCELLED` *(Buyer)*
 * `PENDING_SELLER_ACCEPTANCE` → `CANCELLED` *(Buyer or Seller)*
 * `PENDING_PAYMENT` → `EXPIRED` *(System/Timeout)*
@@ -110,6 +114,7 @@ RELEASED
 ## 5. MVP Screens & Repository Structure
 
 ### MVP Mobile Screens (6 Screens + Mediator Web View)
+
 1. **Home Dashboard** (`(tabs)/index.tsx`) — Locked balance summary, active deals, pending actions.
 2. **Create Deal** (`(tabs)/create.tsx`) — Item details, price (`₦` → kobo), seller contact, terms, confirmation deadline.
 3. **Deal Details** (`deals/[id].tsx`) — Participants, current state, accept/fund/confirm/dispute actions.
@@ -158,7 +163,9 @@ safedeal/
 ## 6. Execution Plan (6–8 Week MVP + Optional Hardening)
 
 ### Milestone 1 (Weeks 1–2): Database Schema, State Machine & RPC Contracts
+
 **Goal:** Establish the financial data model, authorization boundaries, and atomic state transitions before building mobile screens.
+
 * [ ] Write `supabase/migrations/001_initial_schema.sql` with the 6 core tables (`profiles`, `deals`, `delivery_proofs`, `disputes`, `ledger_entries`, `audit_logs`) and status enum.
 * [ ] Enforce strict RLS policies: participants-only `SELECT`, revoke direct `UPDATE` on financial/status fields.
 * [ ] Implement atomic PostgreSQL RPCs (`accept_deal`, `release_deal`, `raise_dispute`, `resolve_dispute`) with `SELECT ... FOR UPDATE` row locks, state assertions, double-entry ledger writes, and `audit_logs`.
@@ -166,25 +173,32 @@ safedeal/
 * [ ] Generate `types/database.types.ts`.
 
 ### Milestone 2 (Weeks 3–4): Mobile Foundation, Auth & Core Screens
+
 **Goal:** Build the React Native + Expo Router client directly against the verified database schema and RPC contracts.
+
 * [ ] Implement `src/lib/supabase.ts` with `expo-secure-store` session persistence and `(auth)/login.tsx` + `register.tsx`.
 * [ ] Build `src/lib/currency.ts` (integer kobo ↔ `₦` formatting) and `src/lib/validation.ts` (`zod` schemas for Nigerian phones and minimum kobo amounts).
 * [ ] Build the 6 MVP screens: Home Dashboard, Create Deal, Deal Details, Delivery Proof upload (`expo-image-picker` + private `delivery-proofs` Storage bucket), Dispute Resolution, and Activity.
 
 ### Milestone 3 (Weeks 5–6): Paystack Test Mode, Webhooks & Dispute Flow
+
 **Goal:** Wire end-to-end simulated Naira funding, server-side verification, and mediator resolution.
+
 * [ ] Build `paystack-init` Edge Function to initialize Test Mode transactions with server-derived `amount_kobo` and `deal_id` metadata.
 * [ ] Build `paystack-webhook` Edge Function: verify `x-paystack-signature` (HMAC-SHA512 on raw body), cross-check `GET /transaction/verify/:reference`, verify amount/currency/reference idempotency, transition deal to `FUNDED`, and write balanced `ledger_entries`.
 * [ ] Build lightweight Mediator web view/admin interface to review evidence and invoke `resolve_dispute`.
 
 ### Milestone 4 (Weeks 7–8): Security Testing, E2E & Portfolio Release
+
 **Goal:** Verify every security invariant and ship a clean, testable MVP.
+
 * [ ] Implement loading, error, and network-failure handling across all mutating actions.
 * [ ] Run IDOR & authorization test suite (secondary test account JWTs against REST/RPC endpoints).
 * [ ] Run Maestro E2E tests (`maestro/mvp_deal_flow.yaml`) and EAS preview build.
 * [ ] Finalize `SECURITY.md` (threat model + test evidence) and `README.md`.
 
 ### Milestone 5 (Weeks 9–12 — Post-MVP Hardening, Optional)
+
 * [ ] Add `expo-local-authentication` biometric guard before release confirmation (UI gate only).
 * [ ] Add `expo-location` metadata to delivery proofs.
 * [ ] Add `react-native-mmkv` query persistence + `@react-native-community/netinfo` offline banner.
@@ -197,8 +211,8 @@ safedeal/
 
 The MVP is complete only when all five scenarios are demonstrated and backed by tests:
 
-- [ ] **1. Two-Account Deal Creation & Acceptance:** Buyer creates a deal and a separate Seller account reviews and accepts it.
-- [ ] **2. Verified Paystack Test Mode Funding:** Buyer funds the deal via Paystack Test Mode; the `paystack-webhook` Edge Function verifies both the HMAC-SHA512 signature and `/transaction/verify` before updating the deal to `FUNDED` and writing balanced ledger entries.
-- [ ] **3. IDOR / Unauthorized Access Rejection:** An unrelated third-party user receives zero rows / `403` when attempting to read another user's deal or delivery proof.
-- [ ] **4. Concurrent Release Idempotency:** Two simultaneous `release_deal` requests cannot double-credit or create duplicate `ledger_entries`.
-- [ ] **5. Dispute & Mediator Resolution:** Buyer raises a dispute and the Mediator resolves it (`RELEASED` or `REFUND_PENDING` → `REFUNDED`) with an immutable `audit_logs` record and compensating ledger entries.
+* [ ] **1. Two-Account Deal Creation & Acceptance:** Buyer creates a deal and a separate Seller account reviews and accepts it.
+* [ ] **2. Verified Paystack Test Mode Funding:** Buyer funds the deal via Paystack Test Mode; the `paystack-webhook` Edge Function verifies both the HMAC-SHA512 signature and `/transaction/verify` before updating the deal to `FUNDED` and writing balanced ledger entries.
+* [ ] **3. IDOR / Unauthorized Access Rejection:** An unrelated third-party user receives zero rows / `403` when attempting to read another user's deal or delivery proof.
+* [ ] **4. Concurrent Release Idempotency:** Two simultaneous `release_deal` requests cannot double-credit or create duplicate `ledger_entries`.
+* [ ] **5. Dispute & Mediator Resolution:** Buyer raises a dispute and the Mediator resolves it (`RELEASED` or `REFUND_PENDING` → `REFUNDED`) with an immutable `audit_logs` record and compensating ledger entries.

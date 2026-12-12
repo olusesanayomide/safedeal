@@ -1,5 +1,11 @@
 This is an Expo/React Native mobile application. Prioritize mobile-first patterns, performance, and cross-platform compatibility.
 
+## Project Standards & Blueprint
+
+Before making any changes in this repository, read and follow:
+- `CODING_STANDARD.md` — SafeDeal coding standard, file-size limits, `Result<T, E>` error handling, strict typing, and AI collaboration rules.
+- `ROADMAP.md` — SafeDeal MVP scope, 6-table schema, state machine, atomic RPC contracts, and security boundaries.
+
 ## Expo has changed — do not trust your training data
 
 Expo ships breaking changes every SDK release. APIs you remember are likely renamed, moved, or removed. Before writing any code that touches an Expo, EAS, or React Native API:
