@@ -1,51 +1,71 @@
-# SafeDeal — Peer-to-Peer (P2P) Escrow App
+# SafeDeal — Peer-to-Peer (P2P) Escrow-Style Transaction App
 
 ![React Native](https://img.shields.io/badge/React_Native-0.88-61DAFB?style=flat-square&logo=react&logoColor=black)
 ![Expo](https://img.shields.io/badge/Expo-~58.1-000020?style=flat-square&logo=expo&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/TypeScript-6.0-3178C6?style=flat-square&logo=typescript&logoColor=white)
-![Supabase](https://img.shields.io/badge/Supabase-PostgreSQL_%2B_RLS-3ECF8E?style=flat-square&logo=supabase&logoColor=white)
-![Paystack](https://img.shields.io/badge/Paystack-Escrow_Checkout-00C3F7?style=flat-square)
-![AppSec](https://img.shields.io/badge/AppSec-JADX_%7C_HMAC--SHA512-DC2626?style=flat-square)
+![Supabase](https://img.shields.io/badge/Supabase-PostgreSQL_%2B_RLS_%2B_RPC-3ECF8E?style=flat-square&logo=supabase&logoColor=white)
+![Paystack](https://img.shields.io/badge/Paystack-Test_Mode_Checkout-00C3F7?style=flat-square)
+![AppSec](https://img.shields.io/badge/AppSec-HMAC--SHA512_%7C_Double--Entry_Ledger-DC2626?style=flat-square)
 
-> **Development Status:** Early active development (**Core UI & Validation**).  
-> The Expo Router application shell is initialized; backend, payment, offline-storage, biometric, and security integrations listed below are actively being built and are labeled accordingly.
+> **Development Status:** Early active development (**MVP Architecture & Core UI Shell**).  
+> The Expo Router application shell is initialized. Database schema, atomic PostgreSQL RPCs, Paystack Test Mode integration, and mobile screens are actively in development and labeled accordingly below.
+>
+> **Simulation Notice:** SafeDeal demonstrates a P2P **escrow-style transaction workflow using Paystack Test Mode** (simulated payments). Real-money custody and disbursement require separate regulatory and payment-provider licensing.
 
 ---
 
 ## 1. Project Overview
 
-**SafeDeal** is a peer-to-peer (P2P) digital escrow application built for Nigeria's social commerce and freelance ecosystem.
+**SafeDeal** is a mobile-first Peer-to-Peer (P2P) escrow-style transaction application built for Nigeria's social commerce and freelance market (`NGN` / `₦`).
 
 ### Problem Statement
+Across Instagram/WhatsApp commerce, gadget sales, and independent contracting, buyers risk paying upfront without receiving goods, while sellers risk delivering work without getting paid. SafeDeal introduces a controlled payment, delivery-proof, confirmation, and dispute-resolution workflow across three actors:
 
-Across Instagram/WhatsApp commerce, gadget sales, independent contracting, and service delivery, buyers face the risk of paying upfront without receiving goods, while sellers risk delivering work or items without getting paid. SafeDeal acts as a neutral digital escrow intermediary that locks buyer funds in Naira (`₦`) and releases payouts—either as a single lump-sum upon delivery or in staged payouts for larger projects—only after verifiable proof of delivery and biometric buyer approval.
+- **Buyer:** Creates a deal, funds it via Paystack Test Mode, confirms delivery, or raises a dispute.
+- **Seller:** Reviews and accepts deal terms, then uploads delivery proof (photo + tracking details).
+- **Mediator:** Reviews disputed transactions and issues an auditable resolution (`RELEASED` or `REFUND_PENDING` → `REFUNDED`) via a lightweight web/admin interface.
 
 ---
 
-## 2. Core User Flow
+## 2. Core User Flow (MVP)
 
-1. **Deal Creation** *(In Development — UI & Zod Validation)*  
-   Buyer or seller initiates a deal specifying the total amount in Naira (stored internally in kobo as `BIGINT` to prevent floating-point drift), counterparty contact (Nigerian phone number or email), and payout structure (single-release on delivery or multi-stage deliverables).
-2. **Escrow Funding** *(Planned / In Development)*  
-   Buyer funds the deal via Paystack checkout. Funds remain locked in escrow until delivery conditions are satisfied.
-3. **Proof of Delivery** *(Planned / In Development)*  
-   Seller submits photo evidence (`expo-image-picker`) tagged with drop-off GPS coordinates (`expo-location`).
-4. **Biometric Approval & Release** *(Planned / In Development)*  
-   Buyer reviews the delivery proof, authenticates via FaceID/Fingerprint (`expo-local-authentication`), and authorizes fund release.
+1. **Deal Creation & Acceptance** *(In Development — Schema & Zod Validation)*  
+   Buyer creates a single-release deal specifying the item, amount in Naira (stored internally in kobo as `BIGINT`), seller contact (Nigerian phone/email), delivery terms, and confirmation deadline. Seller reviews and accepts the terms (`PENDING_SELLER_ACCEPTANCE` → `PENDING_PAYMENT`).
+2. **Escrow-Style Funding** *(In Development)*  
+   Buyer completes checkout via Paystack Test Mode. The deal transitions to `FUNDED` only after server-side webhook and API verification, writing balanced double-entry rows to `ledger_entries`.
+3. **Proof of Delivery** *(In Development)*  
+   Seller submits photo evidence (`expo-image-picker` to private Supabase Storage) and tracking details (`FUNDED` → `PROOF_SUBMITTED`).
+4. **Confirmation or Dispute** *(In Development)*  
+   Buyer either confirms delivery to trigger atomic fund release (`RELEASED`) or raises a dispute (`DISPUTED`) for Mediator review and auditable resolution.
+
+### Deal Lifecycle State Machine
+
+```text
+DRAFT → PENDING_SELLER_ACCEPTANCE → PENDING_PAYMENT → FUNDED → PROOF_SUBMITTED → RELEASED
+```
+
+Alternative paths: `CANCELLED` (from `DRAFT`/`PENDING_SELLER_ACCEPTANCE`), `EXPIRED` (from `PENDING_PAYMENT`), and `DISPUTED` → `RELEASED` or `REFUND_PENDING` → `REFUNDED` (from `FUNDED`/`PROOF_SUBMITTED`).
 
 ---
 
 ## 3. Tech Stack & Integration Status
 
+### MVP Stack
+
 | Layer | Technology | Status |
 | :--- | :--- | :--- |
-| **Mobile & Routing** | React Native, Expo, TypeScript, Expo Router (`(auth)` and `(app)` route groups) | Core shell initialized; auth/app groups in development |
-| **UI & Performance** | React Native `StyleSheet`, Reanimated, `@gorhom/bottom-sheet`, Shopify `FlashList`, `expo-haptics` | Reanimated installed; BottomSheet, FlashList, Haptics in development |
-| **Forms & Validation** | `react-hook-form` + `zod` (Naira currency & Nigerian phone number validation) | In development |
-| **Data & Offline Resilience** | TanStack Query, `react-native-mmkv`, `@react-native-community/netinfo` | In development |
-| **Backend & Auth** | Supabase (PostgreSQL, Row-Level Security, Edge Functions), `expo-secure-store` | In development |
-| **Payments** | Paystack (Test Mode integration with server-side HMAC-SHA512 webhook verification) | In development |
-| **Security & QA** | Sentry, Maestro E2E tests, EAS Build, JADX APK static analysis | In development |
+| **Mobile & Routing** | React Native, Expo, TypeScript, Expo Router (`(auth)` & `(app)` route groups) | Core shell initialized; route groups in development |
+| **UI & Forms** | React Native `StyleSheet`, `react-hook-form` + `zod` (Naira & Nigerian phone validation) | In development |
+| **Data Fetching** | TanStack Query (`@tanstack/react-query`) | In development |
+| **Backend & Database** | Supabase (PostgreSQL, Row-Level Security, Atomic RPCs, Edge Functions, Private Storage) | In development |
+| **Session & Media** | `expo-secure-store` (JWT storage), `expo-image-picker` (delivery proof) | In development |
+| **Payments** | Paystack Test Mode (Checkout + Edge Function HMAC-SHA512 webhook + `/transaction/verify`) | In development |
+| **Testing & Builds** | SQL/RPC concurrency & IDOR tests, Maestro E2E, EAS Build | In development |
+
+### Post-MVP Hardening (Planned)
+- **Device & Offline:** `expo-local-authentication` (biometric local presence guard), `expo-location` (delivery GPS metadata), `react-native-mmkv` + `@react-native-community/netinfo` (offline query cache), `expo-notifications` (deep-linked alerts).
+- **Observability & Binary Audit:** Sentry (with PII scrubbing) and **JADX** APK static analysis.
+- **v2 Features:** Multi-stage milestone payouts.
 
 ---
 
@@ -53,25 +73,28 @@ Across Instagram/WhatsApp commerce, gadget sales, independent contracting, and s
 
 ### Security Controls
 
-- **Server-Side Payment Verification** *(Target Architecture — In Development)*  
-  Paystack `charge.success` events are validated exclusively inside backend Supabase Edge Functions by verifying the `x-paystack-signature` HMAC-SHA512 header against the webhook payload. Mobile client callbacks are never trusted to mutate escrow state.
-- **Database-Enforced Authorization** *(Target Architecture — In Development)*  
-  Supabase Row-Level Security (RLS) policies enforce strict state-transition boundaries at the database layer: only the designated buyer can authorize fund releases, only the designated seller can upload delivery proof, and deal records are visible exclusively to participating parties.
-- **Hardware-Backed Session & Action Guards** *(Target Architecture — In Development)*  
-  Authentication JWTs are persisted in encrypted hardware-backed storage via `expo-secure-store` (Android Keystore / iOS Keychain) rather than plaintext `AsyncStorage`. Payout release actions are gated behind device biometrics (`expo-local-authentication`).
-- **APK Bundle Auditing** *(Target QA Gate — In Development)*  
-  Compiled release APKs generated via EAS Build are decompiled and audited with **JADX** to verify zero secret keys (`sk_test_...`, Supabase service role keys, or webhook secrets) leak into the client bundle.
+- **No Direct Client Financial Mutations** *(Target Architecture — In Development)*  
+  The mobile client never executes direct `UPDATE` statements on deal status or ledger tables; direct update privileges on protected financial columns are revoked. All state transitions (`accept_deal`, `release_deal`, `raise_dispute`, `resolve_dispute`) execute inside atomic PostgreSQL RPCs that acquire a row lock (`SELECT ... FOR UPDATE`), verify `auth.uid()` and source state, write ledger/audit records, and commit in one transaction.
+- **Append-Only Double-Entry Ledger** *(Target Architecture — In Development)*  
+  Monetary amounts are stored in integer kobo (`BIGINT`)—never floating-point. `ledger_entries` records balanced debits and credits; refunds and corrections use compensating entries rather than mutating history.
+- **Two-Layer Server-Side Paystack Verification** *(Target Architecture — In Development)*  
+  Paystack `charge.success` events are processed exclusively inside Supabase Edge Functions by verifying `x-paystack-signature` (HMAC-SHA512 against the raw request body) **and** cross-checking `GET /transaction/verify/:reference` for status, exact `amount_kobo`, `currency === 'NGN'`, and matching `deal_id`. A `UNIQUE` constraint on `provider_reference` prevents replay/double-crediting.
+- **Database-Enforced Authorization (RLS)** *(Target Architecture — In Development)*  
+  PostgreSQL Row-Level Security restricts `SELECT` access strictly to participating deal parties (`buyer_id` / `seller_id`) and private Storage signed URLs.
+- **Hardware-Backed Session Storage & Biometric Distinction** *(Target Architecture — In Development)*  
+  Supabase Auth JWTs are persisted via `expo-secure-store` (Android Keystore / iOS Keychain). Planned biometric prompts (`expo-local-authentication`) confirm local user presence only and never replace backend RPC authorization.
 
 ### Threat Model
 
 | Threat / Attack Vector | Potential Impact | Control / Mitigation | Status |
 | :--- | :--- | :--- | :--- |
-| **Client-side payment spoofing** | Attacker fakes a Paystack success callback to mark an unpaid deal as funded | State transitions occur solely in Edge Functions after `x-paystack-signature` HMAC-SHA512 verification | In Development |
-| **Unauthorized deal access / IDOR** | Third party reads deal details or triggers payout on another user's transaction | PostgreSQL RLS restricts `SELECT` to deal participants and `UPDATE` by role (`buyer` vs. `seller`) | In Development |
-| **Floating-point currency rounding** | Precision loss or balance discrepancies during Naira/kobo conversions or staged splits | All monetary amounts stored and computed in kobo as `BIGINT` | In Development |
-| **Token theft on compromised device** | Session hijacking via plaintext local storage extraction | JWTs stored exclusively in `expo-secure-store` (Android Keystore / iOS Keychain) | In Development |
-| **Unauthorized payout release** | Someone with unlocked physical access approves an escrow release | Sensitive payout approvals require fresh biometric verification (`expo-local-authentication`) | In Development |
-| **Secret leakage in mobile binary** | Extraction of Paystack secret key or Supabase service role key from APK | Secret keys isolated to Edge Functions; release APKs statically audited with JADX | In Development |
+| **Client-side payment spoofing** | Attacker fakes a Paystack callback to mark an unpaid deal as `FUNDED` | Edge Function verifies raw-body `x-paystack-signature` (HMAC-SHA512) + Paystack `/transaction/verify` API | In Development |
+| **Direct client state tampering** | Client attempts `UPDATE deals SET status = 'RELEASED'` | Direct `UPDATE` revoked; transitions restricted to row-locked PostgreSQL RPCs | In Development |
+| **Concurrent / duplicate release** | Race condition double-credits seller or duplicates ledger rows | `SELECT ... FOR UPDATE` row lock + strict state-machine check + `UNIQUE(provider_reference)` | In Development |
+| **IDOR / unauthorized deal access** | Third party reads another user's deal or delivery proof | PostgreSQL RLS (`auth.uid()` participant check) + private Storage signed URLs | In Development |
+| **Floating-point rounding drift** | Precision errors in Naira/kobo calculations | All amounts stored and computed in integer kobo (`BIGINT`) | In Development |
+| **Token theft on device** | Session hijacking from plaintext local storage | JWTs stored exclusively in `expo-secure-store` (Keystore / Keychain) | In Development |
+| **Secret leakage in mobile binary** | Extraction of Paystack secret or Supabase service role key | Secrets isolated to Supabase Edge Functions; audited with JADX in hardening phase | Planned |
 
 ---
 
@@ -97,6 +120,7 @@ safedeal/
 │   └── global.css
 ├── app.json
 ├── package.json
+├── ROADMAP.md                # Detailed MVP schema, RPC contracts & execution plan
 └── tsconfig.json
 ```
 
@@ -105,9 +129,8 @@ safedeal/
 ## 6. Local Setup
 
 ### Prerequisites
-
 - Node.js (LTS) & `npm`
-- Expo CLI / Android Studio Emulator or iOS Simulator (or Expo Go for basic UI preview; native modules such as MMKV and biometrics require an EAS development build)
+- Expo CLI / Android Studio Emulator or iOS Simulator (or Expo Go for UI preview; native modules in later phases require an EAS development build)
 
 ### Installation & Run
 
