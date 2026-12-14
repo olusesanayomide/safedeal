@@ -9,7 +9,7 @@
 -- 1. CONTACT NORMALIZATION HELPER
 -- ============================================================================
 
-CREATE OR REPLACE FUNCTION public.normalize_contact(p_contact TEXT)
+CREATE OR REPLACE FUNCTION normalize_contact(p_contact TEXT)
 RETURNS TEXT
 LANGUAGE plpgsql
 IMMUTABLE
@@ -45,7 +45,7 @@ $$;
 -- 2. READ-ONLY INVITE PREVIEW RPC
 -- ============================================================================
 
-CREATE OR REPLACE FUNCTION public.preview_deal_invite(
+CREATE OR REPLACE FUNCTION preview_deal_invite(
   p_deal_id UUID,
   p_invite_token TEXT
 )
@@ -78,8 +78,8 @@ BEGIN
     d.invite_expires_at,
     p.full_name AS buyer_name
   INTO v_deal
-  FROM public.deals d
-  JOIN public.profiles p ON p.id = d.buyer_id
+  FROM deals d
+  JOIN profiles p ON p.id = d.buyer_id
   WHERE d.id = p_deal_id;
 
   IF NOT FOUND THEN
@@ -112,17 +112,17 @@ $$;
 -- 3. UPDATE accept_deal() TO USE normalize_contact()
 -- ============================================================================
 
-CREATE OR REPLACE FUNCTION public.accept_deal(
+CREATE OR REPLACE FUNCTION accept_deal(
   p_deal_id UUID,
   p_invite_token TEXT DEFAULT NULL
 )
-RETURNS public.deals
+RETURNS deals
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = public
 AS $$
 DECLARE
-  v_deal public.deals;
+  v_deal deals;
   v_caller_id UUID := auth.uid();
   v_verified_email TEXT;
   v_verified_phone TEXT;
@@ -132,7 +132,7 @@ DECLARE
 BEGIN
   IF v_caller_id IS NULL THEN RAISE EXCEPTION 'Authentication required'; END IF;
 
-  SELECT * INTO v_deal FROM public.deals WHERE id = p_deal_id FOR UPDATE;
+  SELECT * INTO v_deal FROM deals WHERE id = p_deal_id FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'Deal not found'; END IF;
   IF v_deal.buyer_id = v_caller_id THEN RAISE EXCEPTION 'Buyer cannot accept their own deal'; END IF;
   IF v_deal.status <> 'PENDING_SELLER_ACCEPTANCE' THEN
@@ -151,13 +151,13 @@ BEGIN
   END IF;
 
   SELECT
-    CASE WHEN email_confirmed_at IS NOT NULL THEN public.normalize_contact(email) ELSE NULL END,
-    CASE WHEN phone_confirmed_at IS NOT NULL THEN public.normalize_contact(phone) ELSE NULL END
+    CASE WHEN email_confirmed_at IS NOT NULL THEN normalize_contact(email) ELSE NULL END,
+    CASE WHEN phone_confirmed_at IS NOT NULL THEN normalize_contact(phone) ELSE NULL END
   INTO v_verified_email, v_verified_phone
   FROM auth.users
   WHERE id = v_caller_id;
 
-  v_norm_target := public.normalize_contact(v_deal.seller_contact);
+  v_norm_target := normalize_contact(v_deal.seller_contact);
 
   IF (v_verified_email IS NOT NULL AND v_verified_email = v_norm_target)
      OR (v_verified_phone IS NOT NULL AND v_verified_phone = v_norm_target) THEN
@@ -168,7 +168,7 @@ BEGIN
     RAISE EXCEPTION 'Acceptance denied: valid invite token or verified matching contact required';
   END IF;
 
-  UPDATE public.deals
+  UPDATE deals
   SET seller_id = v_caller_id,
       status = 'PENDING_PAYMENT',
       invite_token_hash = NULL,
@@ -177,7 +177,7 @@ BEGIN
   WHERE id = p_deal_id
   RETURNING * INTO v_deal;
 
-  INSERT INTO public.audit_logs (deal_id, actor_id, action, from_status, to_status, metadata)
+  INSERT INTO audit_logs (deal_id, actor_id, action, from_status, to_status, metadata)
   VALUES (
     p_deal_id,
     v_caller_id,

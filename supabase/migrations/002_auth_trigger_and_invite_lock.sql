@@ -1,6 +1,6 @@
 -- SafeDeal Migration 002: Auth Signup Trigger & Seller Acceptance Lock
 -- Fixes:
--- 1. Guarantees a public.profiles row on auth.users signup (on_auth_user_created).
+-- 1. Guarantees a profiles row on auth.users signup (on_auth_user_created).
 -- 2. Locks accept_deal() to either a single-use cryptographic invite token
 --    (hashed with SHA-256) OR a verified email/phone match in auth.users.
 
@@ -10,14 +10,14 @@ CREATE EXTENSION IF NOT EXISTS pgcrypto;
 -- 1. AUTO-CREATE PROFILE ON AUTH SIGNUP
 -- ============================================================================
 
-CREATE OR REPLACE FUNCTION public.handle_new_user()
+CREATE OR REPLACE FUNCTION handle_new_user()
 RETURNS TRIGGER
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = public
 AS $$
 BEGIN
-  INSERT INTO public.profiles (id, email, full_name, phone, role)
+  INSERT INTO profiles (id, email, full_name, phone, role)
   VALUES (
     NEW.id,
     COALESCE(NEW.email, ''),
@@ -35,13 +35,13 @@ DROP TRIGGER IF EXISTS on_auth_user_created ON auth.users;
 CREATE TRIGGER on_auth_user_created
   AFTER INSERT ON auth.users
   FOR EACH ROW
-  EXECUTE FUNCTION public.handle_new_user();
+  EXECUTE FUNCTION handle_new_user();
 
 -- ============================================================================
 -- 2. INVITE TOKEN COLUMNS ON DEALS
 -- ============================================================================
 
-ALTER TABLE public.deals
+ALTER TABLE deals
   ADD COLUMN IF NOT EXISTS invite_token_hash TEXT UNIQUE,
   ADD COLUMN IF NOT EXISTS invite_expires_at TIMESTAMPTZ;
 
@@ -49,20 +49,20 @@ ALTER TABLE public.deals
 -- 3. UPDATE submit_deal() TO ISSUE SINGLE-USE INVITE TOKEN
 -- ============================================================================
 
-DROP FUNCTION IF EXISTS public.submit_deal(UUID);
+DROP FUNCTION IF EXISTS submit_deal(UUID);
 
-CREATE OR REPLACE FUNCTION public.submit_deal(p_deal_id UUID)
+CREATE OR REPLACE FUNCTION submit_deal(p_deal_id UUID)
 RETURNS JSONB
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = public
 AS $$
 DECLARE
-  v_deal public.deals;
+  v_deal deals;
   v_raw_token TEXT;
   v_token_hash TEXT;
 BEGIN
-  SELECT * INTO v_deal FROM public.deals WHERE id = p_deal_id FOR UPDATE;
+  SELECT * INTO v_deal FROM deals WHERE id = p_deal_id FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'Deal not found'; END IF;
   IF v_deal.buyer_id <> auth.uid() THEN RAISE EXCEPTION 'Only the buyer can submit this deal'; END IF;
   IF v_deal.status <> 'DRAFT' THEN RAISE EXCEPTION 'Deal must be in DRAFT state'; END IF;
@@ -71,7 +71,7 @@ BEGIN
   v_raw_token := encode(gen_random_bytes(24), 'hex');
   v_token_hash := encode(digest(v_raw_token, 'sha256'), 'hex');
 
-  UPDATE public.deals
+  UPDATE deals
   SET status = 'PENDING_SELLER_ACCEPTANCE',
       invite_token_hash = v_token_hash,
       invite_expires_at = now() + interval '7 days',
@@ -79,7 +79,7 @@ BEGIN
   WHERE id = p_deal_id
   RETURNING * INTO v_deal;
 
-  INSERT INTO public.audit_logs (deal_id, actor_id, action, from_status, to_status)
+  INSERT INTO audit_logs (deal_id, actor_id, action, from_status, to_status)
   VALUES (p_deal_id, auth.uid(), 'SUBMIT_DEAL', 'DRAFT', 'PENDING_SELLER_ACCEPTANCE');
 
   RETURN jsonb_build_object(
@@ -95,19 +95,19 @@ $$;
 -- 4. HARDEN accept_deal() WITH INVITE TOKEN OR VERIFIED CONTACT MATCH
 -- ============================================================================
 
-DROP FUNCTION IF EXISTS public.accept_deal(UUID);
+DROP FUNCTION IF EXISTS accept_deal(UUID);
 
-CREATE OR REPLACE FUNCTION public.accept_deal(
+CREATE OR REPLACE FUNCTION accept_deal(
   p_deal_id UUID,
   p_invite_token TEXT DEFAULT NULL
 )
-RETURNS public.deals
+RETURNS deals
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = public
 AS $$
 DECLARE
-  v_deal public.deals;
+  v_deal deals;
   v_caller_id UUID := auth.uid();
   v_verified_email TEXT;
   v_verified_phone TEXT;
@@ -116,7 +116,7 @@ DECLARE
 BEGIN
   IF v_caller_id IS NULL THEN RAISE EXCEPTION 'Authentication required'; END IF;
 
-  SELECT * INTO v_deal FROM public.deals WHERE id = p_deal_id FOR UPDATE;
+  SELECT * INTO v_deal FROM deals WHERE id = p_deal_id FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'Deal not found'; END IF;
   IF v_deal.buyer_id = v_caller_id THEN RAISE EXCEPTION 'Buyer cannot accept their own deal'; END IF;
   IF v_deal.status <> 'PENDING_SELLER_ACCEPTANCE' THEN
@@ -153,7 +153,7 @@ BEGIN
   END IF;
 
   -- Bind seller and immediately invalidate the single-use invite token
-  UPDATE public.deals
+  UPDATE deals
   SET seller_id = v_caller_id,
       status = 'PENDING_PAYMENT',
       invite_token_hash = NULL,
@@ -162,7 +162,7 @@ BEGIN
   WHERE id = p_deal_id
   RETURNING * INTO v_deal;
 
-  INSERT INTO public.audit_logs (deal_id, actor_id, action, from_status, to_status, metadata)
+  INSERT INTO audit_logs (deal_id, actor_id, action, from_status, to_status, metadata)
   VALUES (
     p_deal_id,
     v_caller_id,
