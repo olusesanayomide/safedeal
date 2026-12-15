@@ -28,15 +28,18 @@ Across Instagram/WhatsApp commerce, gadget sales, and independent contracting, b
 
 ---
 
-## 2. Core User Flow (MVP)
+## 2. Core User Flow (Hybrid Mobile + Zero-Friction Web Link)
 
-1. **Deal Creation & Acceptance** *(In Development — Schema & Zod Validation)*  
-   Buyer creates a single-release deal specifying the item, amount in Naira (stored internally in kobo as `BIGINT`), seller contact (Nigerian phone/email), delivery terms, and confirmation deadline. Seller reviews and accepts the terms (`PENDING_SELLER_ACCEPTANCE` → `PENDING_PAYMENT`).
-2. **Escrow-Style Funding** *(In Development)*  
-   Buyer completes checkout via Paystack Test Mode. The deal transitions to `FUNDED` only after server-side webhook and API verification, writing balanced double-entry rows to `ledger_entries`.
-3. **Proof of Delivery** *(In Development)*  
+1. **Deal Creation & Shareable Link** *(In Development — Schema & Zod Validation)*  
+   Buyer creates a single-release deal specifying the item, amount in Naira (stored internally in kobo as `BIGINT`), seller contact (Nigerian phone/email), delivery terms, and confirmation deadline. Calling `submit_deal()` issues a single-use cryptographic invite link (`/deal/[id]?token=[invite_token]`) shareable via WhatsApp or Instagram.
+2. **Zero-Friction Routing & Acceptance** *(In Development)*  
+   - **App Installed:** iOS Universal Links / Android App Links open the deal natively in the React Native app.
+   - **No App Installed:** The link opens seamlessly in the mobile-responsive **Expo Web** view—no forced download—where the counterparty calls `preview_deal_invite()`, signs in/registers, and executes `accept_deal()` directly in the browser (followed by an optional prompt to install the mobile app for push alerts and full history).
+3. **Escrow-Style Funding** *(In Development)*  
+   Buyer completes checkout via Paystack Test Mode (in-app or in-browser). The deal transitions to `FUNDED` only after server-side webhook and API verification, writing balanced double-entry rows to `ledger_entries`.
+4. **Proof of Delivery** *(In Development)*  
    Seller submits photo evidence (`expo-image-picker` to private Supabase Storage) and tracking details (`FUNDED` → `PROOF_SUBMITTED`).
-4. **Confirmation or Dispute** *(In Development)*  
+5. **Confirmation or Dispute** *(In Development)*  
    Buyer either confirms delivery to trigger atomic fund release (`RELEASED`) or raises a dispute (`DISPUTED`) for Mediator review and auditable resolution.
 
 ### Deal Lifecycle State Machine
@@ -55,7 +58,7 @@ Alternative paths: `CANCELLED` (from `DRAFT`/`PENDING_SELLER_ACCEPTANCE`), `EXPI
 
 | Layer | Technology | Status |
 | :--- | :--- | :--- |
-| **Mobile & Routing** | React Native, Expo, TypeScript, Expo Router (`(auth)` & `(app)` route groups) | Core shell initialized; route groups in development |
+| **Mobile & Web** | React Native, Expo, TypeScript, Expo Router (`(auth)`, `(app)`, and `/deal/[id]` invite route) + **Expo Web** + Universal/App Links | Core shell initialized; route groups & deep links in development |
 | **UI & Forms** | React Native `StyleSheet`, `react-hook-form` + `zod` (Naira & Nigerian phone validation) | In development |
 | **Data Fetching** | TanStack Query (`@tanstack/react-query`) | In development |
 | **Backend & Database** | Supabase (PostgreSQL, Row-Level Security, Atomic RPCs, Edge Functions, Private Storage) | In development |
@@ -83,8 +86,8 @@ Alternative paths: `CANCELLED` (from `DRAFT`/`PENDING_SELLER_ACCEPTANCE`), `EXPI
   Paystack `charge.success` events are processed exclusively inside Supabase Edge Functions by verifying `x-paystack-signature` (HMAC-SHA512 against the raw request body) **and** cross-checking `GET /transaction/verify/:reference` for status, exact `amount_kobo`, `currency === 'NGN'`, and matching `deal_id`. A `UNIQUE` constraint on `provider_reference` prevents replay/double-crediting.
 - **Database-Enforced Authorization (RLS)** *(Target Architecture — In Development)*  
   PostgreSQL Row-Level Security restricts `SELECT` access strictly to participating deal parties (`buyer_id` / `seller_id`) and private Storage signed URLs.
-- **Hardware-Backed Session Storage & Biometric Distinction** *(Target Architecture — In Development)*  
-  Supabase Auth JWTs are persisted via `expo-secure-store` (Android Keystore / iOS Keychain). Planned biometric prompts (`expo-local-authentication`) confirm local user presence only and never replace backend RPC authorization.
+- **Hardware-Backed Session Storage & Web Trade-Off** *(Target Architecture — In Development)*  
+  On iOS/Android, Supabase Auth JWTs are persisted via `expo-secure-store` (Android Keystore / iOS Keychain). On the lightweight **Expo Web** invite route, a platform-safe browser storage adapter is used with strict XSS/CSP hygiene. Planned biometric prompts (`expo-local-authentication`) confirm local user presence only and never replace backend RPC authorization.
 
 ### Threat Model
 

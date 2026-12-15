@@ -23,13 +23,13 @@
 
 ### MVP Stack
 
-* **Mobile Framework:** React Native + Expo SDK (TypeScript, strict mode)
-* **Navigation:** Expo Router (`src/app/(auth)` and `src/app/(app)` route groups)
+* **Mobile & Web Framework:** React Native + Expo SDK (TypeScript, strict mode) + **Expo Web** (`react-native-web`) for zero-friction invite links & Mediator web view
+* **Navigation & Deep Linking:** Expo Router (`src/app/(auth)`, `src/app/(app)`, and public/shared `/deal/[id]` invite route) + iOS Universal Links & Android App Links
 * **Styling & UI:** React Native `StyleSheet` (clean theme tokens)
 * **Forms & Validation:** `react-hook-form` + `zod` (Nigerian phone numbers, kobo amounts)
 * **Data Fetching:** TanStack Query (`@tanstack/react-query`)
 * **Backend & Database:** Supabase (PostgreSQL, Auth, Storage, Edge Functions, Row-Level Security, Atomic RPCs)
-* **Session Security:** `expo-secure-store` (encrypted Keychain/Keystore for Supabase JWTs)
+* **Session Security:** `expo-secure-store` on iOS/Android (encrypted Keychain/Keystore for Supabase JWTs) with a platform-safe web storage adapter on Expo Web (requiring strict XSS/CSP hygiene)
 * **Media Capture:** `expo-image-picker` (delivery proof photo upload)
 * **Payments:** Paystack Test Mode (Checkout + Edge Function webhook signature verification + `/transaction/verify` cross-check)
 * **Testing & Observability:** Automated SQL/RPC tests, Maestro E2E tests, EAS Build
@@ -113,15 +113,16 @@ RELEASED
 
 ## 5. MVP Screens & Repository Structure
 
-### MVP Mobile Screens (6 Screens + Mediator Web View)
+### MVP Mobile Screens + Zero-Friction Web Surfaces
 
 1. **Home Dashboard** (`(tabs)/index.tsx`) — Locked balance summary, active deals, pending actions.
-2. **Create Deal** (`(tabs)/create.tsx`) — Item details, price (`₦` → kobo), seller contact, terms, confirmation deadline.
+2. **Create Deal** (`(tabs)/create.tsx`) — Item details, price (`₦` → kobo), seller contact, terms, confirmation deadline; generates shareable Universal/App Link (`/deal/[id]?token=[invite_token]`).
 3. **Deal Details** (`deals/[id].tsx`) — Participants, current state, accept/fund/confirm/dispute actions.
-4. **Delivery Proof** (modal/section in `deals/[id].tsx` or `deals/[id]/proof.tsx`) — Photo upload and tracking info.
-5. **Dispute Resolution** (`deals/[id]/dispute.tsx`) — Raise dispute, submit evidence, view mediator decision.
-6. **Activity** (`(tabs)/activity.tsx`) — Transaction history and ledger-backed records.
-7. **Mediator Web View** — Lightweight web route / admin interface for reviewing `DISPUTED` deals and invoking `resolve_dispute`.
+4. **Shared Deal Invite Route** (`deal/[id].tsx` — **Mobile Deep Link + Zero-Friction Web**) — Opened natively via Universal Links (iOS) / App Links (Android) if installed, or seamlessly in the mobile-responsive Expo Web view if not installed. Calls `preview_deal_invite()`, authenticates the user, executes `accept_deal()` or Paystack checkout in-browser, and displays a post-action prompt to install the mobile app.
+5. **Delivery Proof** (modal/section in `deals/[id].tsx` or `deals/[id]/proof.tsx`) — Photo upload and tracking info.
+6. **Dispute Resolution** (`deals/[id]/dispute.tsx`) — Raise dispute, submit evidence, view mediator decision.
+7. **Activity** (`(tabs)/activity.tsx`) — Transaction history and ledger-backed records.
+8. **Mediator Web View** — Lightweight web route / admin interface for reviewing `DISPUTED` deals and invoking `resolve_dispute`.
 
 ### Target Repository Layout
 
@@ -133,6 +134,8 @@ safedeal/
 │   │   ├── (app)/
 │   │   │   ├── (tabs)/                 # index, create, activity, profile
 │   │   │   └── deals/                  # [id].tsx, proof, dispute
+│   │   ├── deal/
+│   │   │   └── [id].tsx                # Public Universal/App Link + Expo Web invite route
 │   │   └── _layout.tsx                 # Root providers (Auth, TanStack Query)
 │   ├── components/
 │   │   ├── ui/                         # Button, Input, Card, StatusBadge
@@ -166,35 +169,37 @@ safedeal/
 
 **Goal:** Establish the financial data model, authorization boundaries, and atomic state transitions before building mobile screens.
 
-* [ ] Write `supabase/migrations/001_initial_schema.sql` with the 6 core tables (`profiles`, `deals`, `delivery_proofs`, `disputes`, `ledger_entries`, `audit_logs`) and status enum.
-* [ ] Enforce strict RLS policies: participants-only `SELECT`, revoke direct `UPDATE` on financial/status fields.
-* [ ] Implement atomic PostgreSQL RPCs (`accept_deal`, `release_deal`, `raise_dispute`, `resolve_dispute`) with `SELECT ... FOR UPDATE` row locks, state assertions, double-entry ledger writes, and `audit_logs`.
-* [ ] Add `UNIQUE` constraint on `provider_reference` and write automated SQL/RPC tests covering concurrency and unauthorized actors.
-* [ ] Generate `types/database.types.ts`.
+* [x] Write `supabase/migrations/` (`001`–`008`) with the 6 core tables (`profiles`, `deals`, `delivery_proofs`, `disputes`, `ledger_entries`, `audit_logs`), `TEXT + CHECK` constraints, FK indexes, and `delivery-proofs` storage bucket/RLS.
+* [x] Enforce strict RLS policies and least-privilege `GRANT`s: participants-only `SELECT`, revoke direct `UPDATE` on financial/status fields.
+* [x] Implement atomic PostgreSQL RPCs (`submit_deal`, `preview_deal_invite`, `accept_deal`, `fund_deal_from_webhook`, `submit_delivery_proof`, `release_deal`, `raise_dispute`, `resolve_dispute`, `cancel_deal`, `expire_deal`, `complete_refund`) with `SELECT ... FOR UPDATE` row locks, state assertions, double-entry ledger writes, and `audit_logs`.
+* [x] Add `UNIQUE` constraint on `provider_reference` and run automated SQL/RPC tests (`supabase/tests/001_milestone1_verification.sql`) covering state-skipping, IDOR, webhook/release idempotency, and dispute resolution.
+* [x] Generate `types/database.types.ts`.
 
-### Milestone 2 (Weeks 3–4): Mobile Foundation, Auth & Core Screens
+### Milestone 2 (Weeks 3–4): Mobile Foundation, Hybrid Web Invite & Core Screens
 
-**Goal:** Build the React Native + Expo Router client directly against the verified database schema and RPC contracts.
+**Goal:** Build the React Native + Expo Router client (plus Expo Web invite route) directly against the verified database schema and RPC contracts.
 
-* [ ] Implement `src/lib/supabase.ts` with `expo-secure-store` session persistence and `(auth)/login.tsx` + `register.tsx`.
+* [ ] Implement `src/lib/supabase.ts` with `expo-secure-store` on native + platform-safe web storage fallback, and `(auth)/login.tsx` + `register.tsx`.
 * [ ] Build `src/lib/currency.ts` (integer kobo ↔ `₦` formatting) and `src/lib/validation.ts` (`zod` schemas for Nigerian phones and minimum kobo amounts).
 * [ ] Build the 6 MVP screens: Home Dashboard, Create Deal, Deal Details, Delivery Proof upload (`expo-image-picker` + private `delivery-proofs` Storage bucket), Dispute Resolution, and Activity.
+* [ ] Build the zero-friction shared invite route (`deal/[id].tsx?token=...`) supporting `preview_deal_invite()`, auth, `accept_deal()`, and a post-action mobile app install prompt on Expo Web.
 
 ### Milestone 3 (Weeks 5–6): Paystack Test Mode, Webhooks & Dispute Flow
 
-**Goal:** Wire end-to-end simulated Naira funding, server-side verification, and mediator resolution.
+**Goal:** Wire end-to-end simulated Naira funding (mobile + browser), server-side verification, and mediator resolution.
 
-* [ ] Build `paystack-init` Edge Function to initialize Test Mode transactions with server-derived `amount_kobo` and `deal_id` metadata.
+* [ ] Build `paystack-init` Edge Function to initialize Test Mode transactions with server-derived `amount_kobo` and `deal_id` metadata (usable from both native WebView and Expo Web).
 * [ ] Build `paystack-webhook` Edge Function: verify `x-paystack-signature` (HMAC-SHA512 on raw body), cross-check `GET /transaction/verify/:reference`, verify amount/currency/reference idempotency, transition deal to `FUNDED`, and write balanced `ledger_entries`.
 * [ ] Build lightweight Mediator web view/admin interface to review evidence and invoke `resolve_dispute`.
 
-### Milestone 4 (Weeks 7–8): Security Testing, E2E & Portfolio Release
+### Milestone 4 (Weeks 7–8): Security Testing, Deep Links, E2E & Portfolio Release
 
-**Goal:** Verify every security invariant and ship a clean, testable MVP.
+**Goal:** Verify every security invariant, configure Universal/App Links, and ship a clean, testable MVP.
 
+* [ ] Configure iOS Universal Links (`apple-app-site-association`) and Android App Links (`assetlinks.json`) in `app.json` + web hosting so `/deal/[id]?token=...` opens natively when the app is installed and falls back to Expo Web when not.
 * [ ] Implement loading, error, and network-failure handling across all mutating actions.
 * [ ] Run IDOR & authorization test suite (secondary test account JWTs against REST/RPC endpoints).
-* [ ] Run Maestro E2E tests (`maestro/mvp_deal_flow.yaml`) and EAS preview build.
+* [ ] Run Maestro E2E tests (`maestro/mvp_deal_flow.yaml`), deploy Expo Web target, and generate EAS preview build.
 * [ ] Finalize `SECURITY.md` (threat model + test evidence) and `README.md`.
 
 ### Milestone 5 (Weeks 9–12 — Post-MVP Hardening, Optional)

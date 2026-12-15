@@ -153,7 +153,7 @@ export interface CreateDealInput {
 ### 3.1 Domain-Specific State & Server Authority
 
 - Use **TanStack Query** for server state (`deals`, `delivery_proofs`, `disputes`, `ledger_entries`)—do not mirror server tables into a bloated global `useAppStore`.
-- Store auth JWTs exclusively in `expo-secure-store`.
+- Store auth JWTs in `expo-secure-store` on iOS/Android, with a platform-safe browser storage fallback on Expo Web (never render unsanitized HTML to prevent XSS token exposure).
 - All deal state transitions (`accept_deal`, `release_deal`, `raise_dispute`, `resolve_dispute`) must execute inside atomic, row-locked (`SELECT ... FOR UPDATE`) PostgreSQL RPCs that write balanced double-entry `ledger_entries` and immutable `audit_logs`.
 - Paystack webhook handlers must verify `x-paystack-signature` (HMAC-SHA512 over raw body), cross-check `GET /transaction/verify/:reference`, and enforce `UNIQUE(provider_reference)`.
 
