@@ -9,37 +9,7 @@
 -- 1. CONTACT NORMALIZATION HELPER
 -- ============================================================================
 
-CREATE OR REPLACE FUNCTION normalize_contact(p_contact TEXT)
-RETURNS TEXT
-LANGUAGE plpgsql
-IMMUTABLE
-AS $$
-DECLARE
-  v_clean TEXT;
-BEGIN
-  IF p_contact IS NULL THEN
-    RETURN NULL;
-  END IF;
 
-  v_clean := regexp_replace(trim(p_contact), '[\s\-()]+', '', 'g');
-
-  IF v_clean LIKE '%@%' THEN
-    RETURN lower(v_clean);
-  END IF;
-
-  -- Nigerian 11-digit local format (070, 080, 081, 090, 091) -> +234...
-  IF v_clean ~ '^0[789][01][0-9]{8}$' THEN
-    RETURN '+234' || substr(v_clean, 2);
-  END IF;
-
-  -- Nigerian 13-digit without '+' -> +234...
-  IF v_clean ~ '^234[789][01][0-9]{8}$' THEN
-    RETURN '+' || v_clean;
-  END IF;
-
-  RETURN v_clean;
-END;
-$$;
 
 -- ============================================================================
 -- 2. READ-ONLY INVITE PREVIEW RPC
