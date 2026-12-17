@@ -1,5 +1,7 @@
 import { Image } from "expo-image";
+import * as Linking from "expo-linking";
 import { useLocalSearchParams, useRouter } from "expo-router";
+import * as WebBrowser from "expo-web-browser";
 import { useEffect, useState } from "react";
 import {
   ActivityIndicator,
@@ -19,7 +21,11 @@ import { Card } from "@/components/ui/Card";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { MaxContentWidth, Spacing } from "@/constants/theme";
 import { useAuth } from "@/hooks/use-auth";
-import { useCancelDeal, useReleaseDeal } from "@/hooks/use-deal-mutations";
+import {
+  useCancelDeal,
+  useInitializePaystackCheckout,
+  useReleaseDeal,
+} from "@/hooks/use-deal-mutations";
 import { useDeal, useDealDispute, useDealProofs } from "@/hooks/use-deals";
 import { useTheme } from "@/hooks/use-theme";
 import { formatKoboToNaira } from "@/lib/currency";
@@ -50,6 +56,7 @@ export default function DealDetailsScreen() {
 
   const releaseDeal = useReleaseDeal();
   const cancelDeal = useCancelDeal();
+  const initPaystack = useInitializePaystackCheckout();
 
   const [actionError, setActionError] = useState<string | null>(null);
   const [signedUrls, setSignedUrls] = useState<Record<string, string>>({});
@@ -103,6 +110,28 @@ export default function DealDetailsScreen() {
         setActionError(err instanceof Error ? err.message : "Failed to cancel deal");
       });
     });
+  };
+
+  const handlePaystackCheckout = async () => {
+    if (!deal) return;
+    setActionError(null);
+    try {
+      const callbackUrl = Linking.createURL(`/deals/${deal.id}`);
+      const { authorization_url } = await initPaystack.mutateAsync({
+        dealId: deal.id,
+        callbackUrl,
+      });
+
+      if (Platform.OS === "web" && typeof window !== "undefined") {
+        window.location.assign(authorization_url);
+        return;
+      }
+
+      await WebBrowser.openAuthSessionAsync(authorization_url, callbackUrl);
+      await refetch();
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : "Failed to start Paystack checkout");
+    }
   };
 
   if (isLoading) {
@@ -193,10 +222,18 @@ export default function DealDetailsScreen() {
 
           {isBuyer && deal.status === "PENDING_PAYMENT" ? (
             <Card>
-              <ThemedText type="smallBold">Payment Ready</ThemedText>
+              <ThemedText type="smallBold">Ready to Fund Escrow</ThemedText>
               <ThemedText type="small" themeColor="textSecondary">
-                Paystack Test Mode checkout will be wired here in Milestone 3 to fund this deal.
+                Complete simulated Naira checkout via Paystack Test Mode. Funds stay locked until
+                you confirm delivery.
               </ThemedText>
+              <Button
+                isLoading={initPaystack.isPending}
+                label={`Pay ${formatKoboToNaira(deal.amount_kobo)} (Paystack Test)`}
+                onPress={() => {
+                  void handlePaystackCheckout();
+                }}
+              />
             </Card>
           ) : null}
 

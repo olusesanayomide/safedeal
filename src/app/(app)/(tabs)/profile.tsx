@@ -1,3 +1,4 @@
+import { useRouter } from "expo-router";
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -8,9 +9,12 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { MaxContentWidth, Spacing } from "@/constants/theme";
 import { useAuth } from "@/hooks/use-auth";
+import { useProfile } from "@/hooks/use-mediator";
 
 export default function ProfileScreen() {
+  const router = useRouter();
   const { user, signOut } = useAuth();
+  const { data: profile } = useProfile();
   const [isSigningOut, setIsSigningOut] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -36,8 +40,15 @@ export default function ProfileScreen() {
             <ThemedText type="small" themeColor="textSecondary">
               Signed in as
             </ThemedText>
-            <ThemedText type="smallBold">{user?.email ?? "Unknown user"}</ThemedText>
+            <ThemedText type="smallBold">{profile?.full_name ?? user?.email ?? "User"}</ThemedText>
+            <ThemedText type="small" themeColor="textSecondary">
+              {user?.email ?? "Unknown email"} · Role: {profile?.role ?? "USER"}
+            </ThemedText>
           </Card>
+
+          {profile?.role === "MEDIATOR" ? (
+            <Button label="Open Mediator Queue" onPress={() => router.push("/(app)/mediator")} />
+          ) : null}
 
           {error ? (
             <ThemedText type="small" style={styles.errorText}>

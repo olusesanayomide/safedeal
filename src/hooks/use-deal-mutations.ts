@@ -141,3 +141,26 @@ export function useCancelDeal() {
     },
   });
 }
+
+export function useInitializePaystackCheckout() {
+  return useMutation({
+    mutationFn: async (params: {
+      dealId: string;
+      callbackUrl?: string;
+    }): Promise<{ authorization_url: string; reference: string }> => {
+      const { data, error } = await supabase.functions.invoke("paystack-init", {
+        body: {
+          dealId: params.dealId,
+          callbackUrl: params.callbackUrl,
+        },
+      });
+
+      if (error) throw error;
+      if (!data?.authorization_url || !data?.reference) {
+        throw new Error("Missing Paystack checkout URL from server");
+      }
+
+      return data as { authorization_url: string; reference: string };
+    },
+  });
+}

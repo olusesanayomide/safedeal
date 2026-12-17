@@ -7,7 +7,7 @@ on:
     branches: [master]
 
 jobs:
-  # 1. Runs on PRs and pushes: checks TypeScript, Expo lint, and Supabase migrations + SQL suite
+  # 1. Runs on PRs and pushes: checks TypeScript, Expo lint, unit tests, Edge Functions, and SQL suite
   verify:
     runs-on: ubuntu-latest
     steps:
@@ -15,12 +15,35 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: 'npm'
 
       - run: npm ci
+
+      - name: Generate Expo TypeScript & Router types
+        run: |
+          echo '/// <reference types="expo/types" />' > expo-env.d.ts
+          mkdir -p .expo/types
+          node -e "const { getTypedRoutesDeclarationFile } = require('@expo/router-server/build/typed-routes/generate'); const { requireContext } = require('expo-router/internal/testing'); const fs = require('fs'); fs.writeFileSync('.expo/types/router.d.ts', getTypedRoutesDeclarationFile(requireContext('src/app')));"
+
       - run: npx tsc --noEmit
       - run: npx expo lint
+
+      - name: Run Client Unit Tests
+        run: |
+          npx tsc --ignoreConfig --ignoreDeprecations 6.0 --strict --module commonjs --moduleResolution node --esModuleInterop --target es2022 --skipLibCheck --rootDir src --outDir .tmp-test src/lib/__tests__/lib.test.ts
+          node --test .tmp-test/lib/__tests__/lib.test.js
+          rm -rf .tmp-test
+
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+
+      - name: Check & Test Supabase Edge Functions
+        run: |
+          deno check --config supabase/functions/deno.json supabase/functions/paystack-init/index.ts
+          deno check --config supabase/functions/deno.json supabase/functions/paystack-webhook/index.ts
+          deno test --config supabase/functions/deno.json --allow-env supabase/functions/paystack-webhook/index.test.ts
 
       - uses: supabase/setup-cli@v1
         with:
@@ -32,7 +55,7 @@ jobs:
       - name: Run Milestone 1 SQL Verification Suite
         run: psql postgresql://postgres:postgres@127.0.0.1:54322/postgres -v ON_ERROR_STOP=1 -f supabase/tests/001_milestone1_verification.sql
 
-  # 2. Runs ONLY when merged into master: pushes DB migrations & OTA mobile updates
+  # 2. Runs ONLY when merged into master: pushes DB migrations, Edge Functions & OTA mobile updates
   deploy:
     needs: verify
     if: github.ref == 'refs/heads/master' && github.event_name == 'push'
@@ -44,17 +67,19 @@ jobs:
         with:
           version: latest
 
-      - name: Link & Push DB Migrations
+      - name: Link, Push DB Migrations & Deploy Edge Functions
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
         run: |
           supabase link --project-ref ${{ secrets.SUPABASE_PROJECT_REF }}
           supabase db push --linked
+          supabase functions deploy paystack-init
+          supabase functions deploy paystack-webhook --no-verify-jwt
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: 'npm'
 
       - uses: expo/expo-github-action@v8
@@ -64,4 +89,7 @@ jobs:
 
       - run: npm ci
       - name: Publish OTA Mobile Update
+        env:
+          EXPO_PUBLIC_SUPABASE_URL: ${{ secrets.EXPO_PUBLIC_SUPABASE_URL }}
+          EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.EXPO_PUBLIC_SUPABASE_ANON_KEY }}
         run: eas update --branch production --message "Deploy ${{ github.sha }}"

@@ -188,9 +188,9 @@ safedeal/
 
 **Goal:** Wire end-to-end simulated Naira funding (mobile + browser), server-side verification, and mediator resolution.
 
-* [ ] Build `paystack-init` Edge Function to initialize Test Mode transactions with server-derived `amount_kobo` and `deal_id` metadata (usable from both native WebView and Expo Web).
-* [ ] Build `paystack-webhook` Edge Function: verify `x-paystack-signature` (HMAC-SHA512 on raw body), cross-check `GET /transaction/verify/:reference`, verify amount/currency/reference idempotency, transition deal to `FUNDED`, and write balanced `ledger_entries`.
-* [ ] Build lightweight Mediator web view/admin interface to review evidence and invoke `resolve_dispute`.
+* [x] Build `paystack-init` Edge Function to initialize Test Mode transactions with server-derived `amount_kobo` and `deal_id` metadata (usable from both native WebView and Expo Web).
+* [x] Build `paystack-webhook` Edge Function: verify `x-paystack-signature` (HMAC-SHA512 on raw body), cross-check `GET /transaction/verify/:reference`, verify amount/currency/reference idempotency, transition deal to `FUNDED`, and write balanced `ledger_entries`.
+* [x] Build lightweight Mediator web view/admin interface to review evidence and invoke `resolve_dispute`.
 
 ### Milestone 4 (Weeks 7–8): Security Testing, Deep Links, E2E & Portfolio Release
 
