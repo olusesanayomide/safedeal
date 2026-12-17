@@ -179,10 +179,10 @@ safedeal/
 
 **Goal:** Build the React Native + Expo Router client (plus Expo Web invite route) directly against the verified database schema and RPC contracts.
 
-* [ ] Implement `src/lib/supabase.ts` with `expo-secure-store` on native + platform-safe web storage fallback, and `(auth)/login.tsx` + `register.tsx`.
-* [ ] Build `src/lib/currency.ts` (integer kobo ↔ `₦` formatting) and `src/lib/validation.ts` (`zod` schemas for Nigerian phones and minimum kobo amounts).
-* [ ] Build the 6 MVP screens: Home Dashboard, Create Deal, Deal Details, Delivery Proof upload (`expo-image-picker` + private `delivery-proofs` Storage bucket), Dispute Resolution, and Activity.
-* [ ] Build the zero-friction shared invite route (`deal/[id].tsx?token=...`) supporting `preview_deal_invite()`, auth, `accept_deal()`, and a post-action mobile app install prompt on Expo Web.
+* [x] Implement `src/lib/supabase.ts` with `expo-secure-store` on native + platform-safe web storage fallback, and `(auth)/login.tsx` + `register.tsx`.
+* [x] Build `src/lib/currency.ts` (integer kobo ↔ `₦` formatting) and `src/lib/validation.ts` (`zod` schemas for Nigerian phones and minimum kobo amounts).
+* [x] Build the 6 MVP screens: Home Dashboard, Create Deal, Deal Details, Delivery Proof upload (`expo-image-picker` + private `delivery-proofs` Storage bucket), Dispute Resolution, and Activity.
+* [x] Build the zero-friction shared invite route (`deal/[id].tsx?token=...`) supporting `preview_deal_invite()`, auth, `accept_deal()`, and a post-action mobile app install prompt on Expo Web.
 
 ### Milestone 3 (Weeks 5–6): Paystack Test Mode, Webhooks & Dispute Flow
 
