@@ -1,6 +1,35 @@
--- SafeDeal Migration 009: Explicit TEXT casts for auth.users.email/phone in accept_deal()
--- Fixes: `ERROR: function normalize_contact(character varying) does not exist`
--- when auth.users.email (varchar(255)) is passed to public.normalize_contact(TEXT).
+-- SafeDeal Migration 009: Ensure public.normalize_contact(TEXT) & explicit TEXT casts in accept_deal()
+-- Fixes: `ERROR: function public.normalize_contact(text) does not exist`
+
+CREATE OR REPLACE FUNCTION public.normalize_contact(p_contact TEXT)
+RETURNS TEXT
+LANGUAGE plpgsql
+IMMUTABLE
+AS $$
+DECLARE
+  v_clean TEXT;
+BEGIN
+  IF p_contact IS NULL THEN
+    RETURN NULL;
+  END IF;
+
+  v_clean := regexp_replace(trim(p_contact), '[\s\-()]+', '', 'g');
+
+  IF v_clean LIKE '%@%' THEN
+    RETURN lower(v_clean);
+  END IF;
+
+  IF v_clean ~ '^0[789][01][0-9]{8}$' THEN
+    RETURN '+234' || substr(v_clean, 2);
+  END IF;
+
+  IF v_clean ~ '^234[789][01][0-9]{8}$' THEN
+    RETURN '+' || v_clean;
+  END IF;
+
+  RETURN v_clean;
+END;
+$$;
 
 CREATE OR REPLACE FUNCTION public.accept_deal(
   p_deal_id UUID,
