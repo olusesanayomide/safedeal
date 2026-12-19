@@ -1,4 +1,4 @@
-import { assertEquals } from "jsr:@std/assert@^1";
+import { assertEquals } from "@std/assert";
 import { handlePaystackWebhook, verifyPaystackSignature } from "./index.ts";
 
 async function signPayload(rawBody: string, secretKey: string): Promise<string> {
