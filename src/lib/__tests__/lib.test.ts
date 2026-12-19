@@ -12,6 +12,7 @@ import {
   raiseDisputeSchema,
   registerSchema,
   sellerContactSchema,
+  submitDealRpcSchema,
 } from "../validation";
 
 describe("results helper", () => {
@@ -144,5 +145,18 @@ describe("form schemas", () => {
       raiseDisputeSchema.safeParse({ reason: "Item received was damaged on arrival" }).success,
       true
     );
+  });
+
+  it("validates submit_deal RPC response payload", () => {
+    const valid = submitDealRpcSchema.safeParse({
+      deal_id: "11111111-1111-4111-8111-111111111111",
+      status: "PENDING_SELLER_ACCEPTANCE",
+      invite_token: "abcdef123456",
+      invite_expires_at: "2026-12-26T00:00:00.000Z",
+    });
+    assert.equal(valid.success, true);
+
+    const invalid = submitDealRpcSchema.safeParse({ deal: {} });
+    assert.equal(invalid.success, false);
   });
 });

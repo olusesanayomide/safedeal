@@ -3,8 +3,13 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/use-auth";
 import { dealKeys } from "@/hooks/use-deals";
 import { supabase } from "@/lib/supabase";
-import type { CreateDealInput, DeliveryProofInput, RaiseDisputeInput } from "@/lib/validation";
-import type { Deal, SubmitDealResult } from "@/types/deals";
+import {
+  type CreateDealInput,
+  type DeliveryProofInput,
+  type RaiseDisputeInput,
+  submitDealRpcSchema,
+} from "@/lib/validation";
+import type { Deal, DealStatus, SubmitDealResult } from "@/types/deals";
 
 export function useCreateAndSubmitDeal() {
   const queryClient = useQueryClient();
@@ -35,7 +40,21 @@ export function useCreateAndSubmitDeal() {
       });
 
       if (rpcError) throw rpcError;
-      return submitted as unknown as SubmitDealResult;
+
+      const parsedRpc = submitDealRpcSchema.safeParse(submitted);
+      if (!parsedRpc.success) {
+        throw new Error("Unexpected response from submit_deal");
+      }
+
+      return {
+        deal: {
+          ...(draft as Deal),
+          id: parsedRpc.data.deal_id,
+          status: parsedRpc.data.status as DealStatus,
+          invite_expires_at: parsedRpc.data.invite_expires_at ?? null,
+        },
+        invite_token: parsedRpc.data.invite_token,
+      };
     },
     onSuccess: (result) => {
       void queryClient.invalidateQueries({ queryKey: dealKeys.list() });

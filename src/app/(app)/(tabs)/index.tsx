@@ -1,8 +1,9 @@
 import { useRouter } from "expo-router";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
+  Pressable,
   RefreshControl,
   StyleSheet,
   View,
@@ -21,21 +22,26 @@ import { useTheme } from "@/hooks/use-theme";
 import { formatKoboToNaira } from "@/lib/currency";
 import type { DealStatus } from "@/types/deals";
 
+type DealFilter = "ALL" | "ACTION" | "COMPLETED";
+
 const LOCKED_STATUSES = new Set<DealStatus>(["FUNDED", "PROOF_SUBMITTED", "DISPUTED"]);
 const ACTION_NEEDED_STATUSES = new Set<DealStatus>([
+  "PENDING_SELLER_ACCEPTANCE",
   "PENDING_PAYMENT",
   "FUNDED",
   "PROOF_SUBMITTED",
   "DISPUTED",
 ]);
+const COMPLETED_STATUSES = new Set<DealStatus>(["RELEASED", "REFUNDED", "CANCELLED", "EXPIRED"]);
 
 export default function HomeScreen() {
   const router = useRouter();
   const theme = useTheme();
   const { user } = useAuth();
   const { data: deals = [], isLoading, isRefetching, error, refetch } = useDeals();
+  const [filter, setFilter] = useState<DealFilter>("ALL");
 
-  const { lockedKobo, pendingActionsCount } = useMemo(() => {
+  const { lockedKobo, pendingActionsCount, filteredDeals } = useMemo(() => {
     let totalLocked = 0;
     let actionCount = 0;
 
@@ -48,8 +54,18 @@ export default function HomeScreen() {
       }
     }
 
-    return { lockedKobo: totalLocked, pendingActionsCount: actionCount };
-  }, [deals]);
+    const filtered = deals.filter((deal) => {
+      if (filter === "ACTION") return ACTION_NEEDED_STATUSES.has(deal.status);
+      if (filter === "COMPLETED") return COMPLETED_STATUSES.has(deal.status);
+      return true;
+    });
+
+    return {
+      lockedKobo: totalLocked,
+      pendingActionsCount: actionCount,
+      filteredDeals: filtered,
+    };
+  }, [deals, filter]);
 
   const handleOpenDeal = (dealId: string) => {
     router.push({ pathname: "/(app)/deals/[id]", params: { id: dealId } });
@@ -60,26 +76,34 @@ export default function HomeScreen() {
       <SafeAreaView style={styles.safeArea}>
         <FlatList
           contentContainerStyle={styles.listContent}
-          data={deals}
+          data={filteredDeals}
           keyExtractor={(item) => item.id}
           ListHeaderComponent={
             <View style={styles.header}>
               <View style={styles.titleRow}>
-                <ThemedText type="subtitle">SafeDeal</ThemedText>
+                <View>
+                  <ThemedText type="subtitle">SafeDeal</ThemedText>
+                  <ThemedText type="small" themeColor="textSecondary">
+                    Protected Naira Escrow
+                  </ThemedText>
+                </View>
                 <Button
                   label="+ New Deal"
                   onPress={() => router.push("/(app)/(tabs)/create")}
+                  testID="home-new-deal-btn"
                 />
               </View>
 
-              <Card>
+              <Card style={[styles.escrowCard, { borderColor: theme.primary }]}>
                 <ThemedText type="small" themeColor="textSecondary">
                   In Escrow (Locked)
                 </ThemedText>
-                <ThemedText type="subtitle">{formatKoboToNaira(lockedKobo)}</ThemedText>
+                <ThemedText style={[styles.escrowAmount, { color: theme.primary }]} type="subtitle">
+                  {formatKoboToNaira(lockedKobo)}
+                </ThemedText>
                 <ThemedText type="small" themeColor="textSecondary">
-                  {pendingActionsCount} deal{pendingActionsCount === 1 ? "" : "s"} requiring
-                  attention
+                  {pendingActionsCount} active deal{pendingActionsCount === 1 ? "" : "s"} awaiting
+                  action
                 </ThemedText>
               </Card>
 
@@ -98,21 +122,51 @@ export default function HomeScreen() {
                 </Card>
               ) : null}
 
-              <ThemedText style={styles.sectionTitle} type="smallBold">
-                Your Deals
-              </ThemedText>
+              <View style={styles.filterRow}>
+                {(
+                  [
+                    { key: "ALL", label: "All" },
+                    { key: "ACTION", label: "Action Needed" },
+                    { key: "COMPLETED", label: "Closed" },
+                  ] as const
+                ).map((item) => {
+                  const isActive = filter === item.key;
+                  return (
+                    <Pressable
+                      key={item.key}
+                      onPress={() => setFilter(item.key)}
+                      style={[
+                        styles.filterChip,
+                        {
+                          backgroundColor: isActive ? theme.primary : theme.backgroundElement,
+                          borderColor: isActive ? theme.primary : theme.backgroundSelected,
+                        },
+                      ]}>
+                      <ThemedText
+                        type="smallBold"
+                        style={{ color: isActive ? theme.primaryText : theme.text }}>
+                        {item.label}
+                      </ThemedText>
+                    </Pressable>
+                  );
+                })}
+              </View>
             </View>
           }
           ListEmptyComponent={
             isLoading ? (
               <View style={styles.emptyState}>
-                <ActivityIndicator color={theme.text} />
+                <ActivityIndicator color={theme.primary} />
               </View>
             ) : (
               <Card>
-                <ThemedText type="smallBold">No deals yet</ThemedText>
+                <ThemedText type="smallBold">
+                  {filter === "ALL" ? "No deals yet" : "No deals in this view"}
+                </ThemedText>
                 <ThemedText type="small" themeColor="textSecondary">
-                  Create a deal to lock terms and share an invite link with your counterparty.
+                  {filter === "ALL"
+                    ? "Create a deal to lock terms and share an invite link with your counterparty."
+                    : "Switch filters or pull down to refresh."}
                 </ThemedText>
               </Card>
             )
@@ -154,8 +208,21 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
   },
-  sectionTitle: {
-    marginTop: Spacing.one,
+  escrowCard: {
+    borderWidth: 1.5,
+  },
+  escrowAmount: {
+    fontWeight: "700",
+  },
+  filterRow: {
+    flexDirection: "row",
+    gap: Spacing.two,
+  },
+  filterChip: {
+    borderRadius: 999,
+    borderWidth: 1,
+    paddingHorizontal: Spacing.three,
+    paddingVertical: Spacing.one + 2,
   },
   emptyState: {
     paddingVertical: Spacing.five,

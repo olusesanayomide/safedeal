@@ -1,4 +1,3 @@
-import * as Linking from "expo-linking";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
@@ -22,6 +21,7 @@ import { MaxContentWidth, Spacing } from "@/constants/theme";
 import { useCreateAndSubmitDeal } from "@/hooks/use-deal-mutations";
 import { useTheme } from "@/hooks/use-theme";
 import { formatKoboToNaira } from "@/lib/currency";
+import { buildDealInviteUrl } from "@/lib/links";
 import { createDealSchema, type CreateDealFormInput } from "@/lib/validation";
 import type { SubmitDealResult } from "@/types/deals";
 
@@ -43,6 +43,7 @@ export default function CreateDealScreen() {
   const [selectedDays, setSelectedDays] = useState<number>(3);
   const [formError, setFormError] = useState<string | null>(null);
   const [submitted, setSubmitted] = useState<SubmitDealResult | null>(null);
+  const [isCopied, setIsCopied] = useState(false);
 
   const {
     control,
@@ -68,6 +69,7 @@ export default function CreateDealScreen() {
   };
 
   const onSubmit = async (rawValues: CreateDealFormInput) => {
+    if (createDeal.isPending) return;
     setFormError(null);
     const parsed = createDealSchema.safeParse({
       ...rawValues,
@@ -100,9 +102,7 @@ export default function CreateDealScreen() {
   };
 
   const inviteUrl = submitted
-    ? Linking.createURL(`/deal/${submitted.deal.id}`, {
-        queryParams: { token: submitted.invite_token },
-      })
+    ? buildDealInviteUrl(submitted.deal.id, submitted.invite_token)
     : "";
 
   const handleShare = async () => {
@@ -117,9 +117,21 @@ export default function CreateDealScreen() {
     }
   };
 
+  const handleCopy = async () => {
+    if (!inviteUrl) return;
+    if (Platform.OS === "web" && typeof navigator !== "undefined" && navigator.clipboard) {
+      await navigator.clipboard.writeText(inviteUrl);
+      setIsCopied(true);
+      setTimeout(() => setIsCopied(false), 2000);
+      return;
+    }
+    await handleShare();
+  };
+
   const handleCreateAnother = () => {
     setSubmitted(null);
     setFormError(null);
+    setIsCopied(false);
     setSelectedDays(3);
     reset({
       title: "",
@@ -166,6 +178,15 @@ export default function CreateDealScreen() {
                     void handleShare();
                   }}
                 />
+                {Platform.OS === "web" ? (
+                  <Button
+                    label={isCopied ? "Copied!" : "Copy Invite Link"}
+                    onPress={() => {
+                      void handleCopy();
+                    }}
+                    variant="secondary"
+                  />
+                ) : null}
                 <Button
                   label="View Deal Details"
                   onPress={() =>

@@ -14,6 +14,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import { DealStepper } from "@/components/deals/DealStepper";
 import { ThemedText } from "@/components/themed-text";
 import { ThemedView } from "@/components/themed-view";
 import { Button } from "@/components/ui/Button";
@@ -187,6 +188,8 @@ export default function DealDetailsScreen() {
             <Button label="Back" onPress={() => router.back()} variant="secondary" />
             <StatusBadge status={deal.status} />
           </View>
+
+          <DealStepper status={deal.status} />
 
           <Card>
             <ThemedText type="subtitle">{deal.title}</ThemedText>

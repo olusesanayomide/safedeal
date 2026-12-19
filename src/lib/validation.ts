@@ -175,3 +175,11 @@ export const resolveDisputeSchema = z.object({
     .max(1000),
 });
 export type ResolveDisputeInput = z.infer<typeof resolveDisputeSchema>;
+
+export const submitDealRpcSchema = z.object({
+  deal_id: z.string().uuid(),
+  status: z.string().min(1),
+  invite_token: z.string().min(1),
+  invite_expires_at: z.string().nullable().optional(),
+});
+export type SubmitDealRpcResponse = z.infer<typeof submitDealRpcSchema>;

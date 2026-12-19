@@ -9,18 +9,22 @@ import { Platform } from 'react-native';
 
 export const Colors = {
   light: {
-    text: '#000000',
-    background: '#ffffff',
-    backgroundElement: '#F0F0F3',
-    backgroundSelected: '#E0E1E6',
-    textSecondary: '#60646C',
+    text: '#0F172A',
+    background: '#FFFFFF',
+    backgroundElement: '#F4F6F8',
+    backgroundSelected: '#E2E8F0',
+    textSecondary: '#64748B',
+    primary: '#059669',
+    primaryText: '#FFFFFF',
   },
   dark: {
-    text: '#ffffff',
-    background: '#000000',
-    backgroundElement: '#212225',
-    backgroundSelected: '#2E3135',
-    textSecondary: '#B0B4BA',
+    text: '#F8FAFC',
+    background: '#090D16',
+    backgroundElement: '#131A26',
+    backgroundSelected: '#1E293B',
+    textSecondary: '#94A3B8',
+    primary: '#10B981',
+    primaryText: '#052E16',
   },
 } as const;
 

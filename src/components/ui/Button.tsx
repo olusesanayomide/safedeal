@@ -28,10 +28,14 @@ export function Button({
       ? "#DC2626"
       : variant === "secondary"
         ? theme.backgroundElement
-        : theme.text;
+        : theme.primary;
 
   const textColor =
-    variant === "danger" ? "#FFFFFF" : variant === "secondary" ? theme.text : theme.background;
+    variant === "danger"
+      ? "#FFFFFF"
+      : variant === "secondary"
+        ? theme.text
+        : theme.primaryText;
 
   return (
     <Pressable
